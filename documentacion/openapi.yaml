@@ -1,0 +1,257 @@
+openapi: 3.0.3
+info:
+  title: API de Integración B2B - Banco Internacional
+  version: 1.0.0
+  description: Contrato REST de referencia para el arquetipo. Los esquemas de consultas deben cotejarse con los DTO reales antes de publicarse.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Salud
+  - name: Consultas
+  - name: Pagos
+paths:
+  /salud:
+    get:
+      tags: [Salud]
+      summary: Verifica disponibilidad
+      responses:
+        '200':
+          description: Aplicación disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado: {type: string, example: OK}
+                  aplicacion: {type: string, example: plataformab2b}
+  /v1/cuentas/{numeroCuenta}/saldo:
+    get:
+      tags: [Consultas]
+      summary: Consulta saldo contable y disponible
+      parameters:
+        - in: path
+          name: numeroCuenta
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Saldos de la cuenta
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RespuestaSaldo'}
+        '400': {$ref: '#/components/responses/ErrorSolicitud'}
+        '401': {$ref: '#/components/responses/NoAutorizado'}
+        '403': {$ref: '#/components/responses/Prohibido'}
+  /v1/cuentas/{numeroCuenta}/movimientos:
+    get:
+      tags: [Consultas]
+      summary: Consulta movimientos paginados
+      parameters:
+        - in: path
+          name: numeroCuenta
+          required: true
+          schema: {type: string}
+        - in: query
+          name: desde
+          required: true
+          description: Fecha DDMMAAAA
+          schema: {type: string, example: '01122026'}
+        - in: query
+          name: hasta
+          required: true
+          description: Fecha DDMMAAAA
+          schema: {type: string, example: '11122026'}
+        - in: query
+          name: pagina
+          schema: {type: integer, minimum: 1, default: 1}
+        - in: query
+          name: tamanoPagina
+          schema: {type: integer, minimum: 1, maximum: 50, default: 50}
+      responses:
+        '200':
+          description: Movimientos de la cuenta
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RespuestaMovimientos'}
+        '400': {$ref: '#/components/responses/ErrorSolicitud'}
+        '401': {$ref: '#/components/responses/NoAutorizado'}
+        '403': {$ref: '#/components/responses/Prohibido'}
+  /v1/pagos:
+    post:
+      tags: [Pagos]
+      summary: Registra una solicitud de pago
+      description: La clave repetida con el mismo contenido recupera el pago; con contenido distinto responde 409.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SolicitudCrearPago'}
+      responses:
+        '201':
+          description: Pago registrado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RespuestaPago'}
+        '400': {$ref: '#/components/responses/ErrorSolicitud'}
+        '409':
+          description: Clave reutilizada con contenido diferente
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorApi'}
+  /v1/pagos/{pagoId}/aprobacion:
+    post:
+      tags: [Pagos]
+      summary: Aprueba una solicitud de pago
+      parameters:
+        - in: path
+          name: pagoId
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SolicitudAprobacion'}
+      responses:
+        '200':
+          description: Pago aprobado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RespuestaPago'}
+        '404': {$ref: '#/components/responses/NoEncontrado'}
+        '409':
+          description: Estado no permite aprobación o autoaprobación
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorApi'}
+  /v1/pagos/{pagoId}/ejecucion:
+    post:
+      tags: [Pagos]
+      summary: Ejecuta un pago aprobado
+      parameters:
+        - in: path
+          name: pagoId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Resultado de ejecución, incluido estado ambiguo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RespuestaPago'}
+        '404': {$ref: '#/components/responses/NoEncontrado'}
+        '409':
+          description: Estado actual no permite ejecutar
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorApi'}
+  /v1/pagos/{pagoId}:
+    get:
+      tags: [Pagos]
+      summary: Consulta el estado de un pago
+      parameters:
+        - in: path
+          name: pagoId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Estado del pago
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RespuestaPago'}
+        '404': {$ref: '#/components/responses/NoEncontrado'}
+components:
+  schemas:
+    SolicitudCrearPago:
+      type: object
+      required: [identificadorSolicitud, cuentaOrigen, cuentaDestino, importe, moneda, concepto, creadoPor]
+      properties:
+        identificadorSolicitud: {type: string, example: sol-001}
+        cuentaOrigen: {type: string, example: '001-123'}
+        cuentaDestino: {type: string, example: '002-456'}
+        importe: {type: number, format: double, exclusiveMinimum: 0, example: 125.50}
+        moneda: {type: string, minLength: 3, maxLength: 3, example: USD}
+        concepto: {type: string, example: Pago de prueba}
+        creadoPor: {type: string, example: usuario1}
+    SolicitudAprobacion:
+      type: object
+      required: [aprobadoPor]
+      properties:
+        aprobadoPor: {type: string, example: usuario2}
+    RespuestaPago:
+      type: object
+      required: [identificadorPago, identificadorSolicitud, estado, importe, moneda, creadoEn, mensaje]
+      properties:
+        identificadorPago: {type: string, format: uuid}
+        identificadorSolicitud: {type: string}
+        estado:
+          type: string
+          enum: [PENDIENTE_APROBACION, APROBADO, EN_PROCESO, DESCONOCIDO, CONFIRMADO, RECHAZADO]
+        importe: {type: number, format: double}
+        moneda: {type: string}
+        creadoEn: {type: string, format: date-time}
+        mensaje: {type: string}
+    RespuestaSaldo:
+      type: object
+      description: Esquema de referencia; cotejar con el DTO real de consultas.
+      properties:
+        numeroCuenta: {type: string}
+        saldoContable: {type: number, format: double}
+        saldoDisponible: {type: number, format: double}
+        fechaHoraActualizacion: {type: string, format: date-time}
+        indicadorFrescura: {type: string, enum: [ACTUALIZADO, PENDIENTE_ACTUALIZACION]}
+    RespuestaMovimientos:
+      type: object
+      description: Esquema de referencia; cotejar con el DTO real de consultas.
+      properties:
+        numeroCuenta: {type: string}
+        desde: {type: string}
+        hasta: {type: string}
+        pagina: {type: integer}
+        tamanoPagina: {type: integer, maximum: 50}
+        totalRegistros: {type: integer}
+        movimientos:
+          type: array
+          items:
+            type: object
+            properties:
+              fecha: {type: string, example: '11122026'}
+              secuencia: {type: string}
+              descripcion: {type: string}
+              importe: {type: number, format: double}
+              moneda: {type: string}
+              naturaleza: {type: string, enum: [DEBITO, CREDITO]}
+    ErrorApi:
+      type: object
+      properties:
+        timestamp: {type: string, format: date-time}
+        status: {type: integer}
+        error: {type: string}
+        mensaje: {type: string}
+  responses:
+    ErrorSolicitud:
+      description: Solicitud inválida
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorApi'}
+    NoAutorizado:
+      description: Token ausente o inválido
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorApi'}
+    Prohibido:
+      description: Sin permiso o consentimiento
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorApi'}
+    NoEncontrado:
+      description: Recurso inexistente
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorApi'}

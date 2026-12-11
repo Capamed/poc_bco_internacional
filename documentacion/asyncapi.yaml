@@ -1,0 +1,46 @@
+asyncapi: 2.6.0
+info:
+  title: Eventos B2B de acreditación
+  version: 1.0.0
+  description: >
+    Contrato propuesto para eventos de acreditación publicados por el Core y
+    consumidos por la plataforma B2B. El identificador y el esquema definitivo
+    deben acordarse con el propietario de la cola/Core.
+defaultContentType: application/json
+channels:
+  b2b.acreditaciones:
+    description: Canal lógico de transacciones acreditadas.
+    subscribe:
+      operationId: recibirAcreditacion
+      summary: La plataforma B2B consume un evento de acreditación.
+      message:
+        $ref: '#/components/messages/Acreditacion'
+components:
+  messages:
+    Acreditacion:
+      name: Acreditacion
+      title: Evento de acreditación
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/AcreditacionPayload'
+  schemas:
+    AcreditacionPayload:
+      type: object
+      required: [eventoId, numeroCuenta, fechaHoraAcreditacion, importe, moneda]
+      properties:
+        eventoId:
+          type: string
+          description: Identificador único propuesto para deduplicación; requiere confirmación del Core.
+          example: evt-20261211-000001
+        numeroCuenta: {type: string, example: '001-123'}
+        fechaHoraAcreditacion: {type: string, format: date-time, example: '2026-12-11T10:15:30Z'}
+        importe: {type: number, format: double, exclusiveMinimum: 0, example: 850.75}
+        moneda: {type: string, minLength: 3, maxLength: 3, example: USD}
+        referencia:
+          type: string
+          description: Referencia de la transacción, si el Core la proporciona.
+        descripcion: {type: string, example: Acreditación recibida}
+        datosAdicionales:
+          type: object
+          additionalProperties: true
+          description: No incluir datos personales que no sean necesarios.

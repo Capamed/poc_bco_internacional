@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class ServicioNotificaciones {
-    private final AdaptadorNotificacionesAliados adaptador;
+        private final AdaptadorNotificacionesAliados adaptador;
     private final Set<String> eventosProcesados = ConcurrentHashMap.newKeySet();
 
     public ServicioNotificaciones(AdaptadorNotificacionesAliados adaptador) {

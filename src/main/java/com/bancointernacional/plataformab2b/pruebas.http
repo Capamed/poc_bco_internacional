@@ -1,0 +1,15 @@
+
+### 1. Crear un pago
+POST http://localhost:8080/v1/pagos
+Content-Type: application/json
+Idempotency-Key: prueba-001
+
+{
+  "identificadorSolicitud": "sol-001",
+  "cuentaOrigen": "001-123",
+  "cuentaDestino": "002-456",
+  "importe": 125.50,
+  "moneda": "USD",
+  "concepto": "Pago de prueba",
+  "creadoPor": "usuario1"
+}

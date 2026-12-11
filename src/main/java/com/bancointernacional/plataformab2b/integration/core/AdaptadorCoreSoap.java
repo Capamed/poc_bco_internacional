@@ -7,7 +7,7 @@ public class AdaptadorCoreSoap {
     public ResultadoEjecucionCore ejecutarTransferencia(String pagoId) {
         // SIMULADOR: cambia a TIMEOUT_AMBIGUO para probar el escenario de timeout.
         // Nunca se debe reintentar automáticamente una transferencia ambigua.
-        return ResultadoEjecucionCore.CONFIRMADO;
+        return ResultadoEjecucionCore.TIMEOUT_AMBIGUO;
     }
 
     public String consultarTransferencia(String cuentaOrigen, String fecha) {
